@@ -450,6 +450,18 @@
  </div>
 </div>
 
+<!-- REQUIRED PASSWORD CHANGE -->
+<div id="forcedPasswordModal" style="display:none;position:fixed;inset:0;z-index:10020;background:rgba(2,6,23,.82);backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:20px;">
+ <div style="width:420px;max-width:100%;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:26px;box-shadow:0 24px 70px rgba(0,0,0,.4);">
+  <h2 style="font-size:20px;margin-bottom:8px;">Set a new password</h2>
+  <p style="font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:18px;">Your administrator reset your password. Choose a new password to continue. Use at least 12 characters.</p>
+  <div class="login-field"><label>New password</label><input type="password" id="forcedNewPassword" autocomplete="new-password"></div>
+  <div class="login-field"><label>Confirm new password</label><input type="password" id="forcedConfirmPassword" autocomplete="new-password" onkeydown="if(event.key==='Enter')submitForcedPasswordChange()"></div>
+  <div id="forcedPasswordError" style="display:none;color:#ef4444;font-size:12px;margin:10px 0;"></div>
+  <button class="btn-login" id="forcedPasswordSubmit" onclick="submitForcedPasswordChange()">Save new password and continue</button>
+ </div>
+</div>
+
 <!-- PASSWORD GATE MODAL -->
 <div class="modal-overlay" id="passwordGateModal" style="backdrop-filter:blur(8px);z-index:9998;">
  <div style="background:var(--surface);border-radius:20px;width:360px;max-width:92vw;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,0.2);animation:fadeUp .3s ease;">
@@ -2878,6 +2890,7 @@ function doLogin(){
  // Set globals
  currentUser = data.user;
  currentAdminName = adminName;
+ if(data.user && data.user.mustChangePassword){ showForcedPasswordModal(); return; }
  if(data.settings) Object.assign(SETTINGS, data.settings);
  // Clear any stale local cache for this school so we start fresh from API
  LS.clearAll();
@@ -2912,6 +2925,31 @@ function doLogin(){
  setTimeout(()=>errEl.style.display='none',5000);
  })
  .finally(()=>{ if(btn){ btn.textContent=' LOGIN'; btn.disabled=false; } });
+}
+
+function showForcedPasswordModal(){
+ const modal=document.getElementById('forcedPasswordModal');
+ if(modal) modal.style.display='flex';
+}
+async function submitForcedPasswordChange(){
+ const next=document.getElementById('forcedNewPassword').value;
+ const confirmNext=document.getElementById('forcedConfirmPassword').value;
+ const err=document.getElementById('forcedPasswordError');
+ const btn=document.getElementById('forcedPasswordSubmit');
+ if(next.length<12){err.textContent='Password must be at least 12 characters.';err.style.display='block';return;}
+ if(next!==confirmNext){err.textContent='The passwords do not match.';err.style.display='block';return;}
+ btn.disabled=true;btn.textContent='Saving...';err.style.display='none';
+ try{
+  const result=await api('POST','/auth/change-password',{newPassword:next});
+  setToken(result.token);
+  currentUser=result.user;
+  document.getElementById('forcedPasswordModal').style.display='none';
+  showApp();
+  initApp();
+ }catch(e){
+  err.textContent=e.message||'Could not update password. Please try again.';
+  err.style.display='block';
+ }finally{btn.disabled=false;btn.textContent='Save new password and continue';}
 }
 
 function showApp(){
