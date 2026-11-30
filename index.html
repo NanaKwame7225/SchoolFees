@@ -20,9 +20,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="application-name" content="SchoolFees">
 <meta name="description" content="School Fees Management System">
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="/manifest-opoku.webmanifest">
 <!-- PWA Icons (inline SVG as data URI) -->
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='32' fill='%230a0a0f'/%3E%3Ctext y='140' x='96' text-anchor='middle' font-size='120' fill='%2300d4ff'%3E%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/icons/opoku.svg">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
  :root {
@@ -8923,151 +8923,120 @@ async function sendSmsBlast(){
   toast(sent + ' SMS sent' + (failed ? ' · ' + failed + ' failed' : '') + ' via Mnotify', sent > 0 ? 'success' : 'error');
 }
 
-// PWA — Service Worker + Install Prompt
-// 
+// PWA — school-specific manifests, icons and install experience
+// The school slug remains in the app URL so each installation opens the correct tenant.
+(function () {
+  const slug = (typeof getSchoolSlug === 'function' ? getSchoolSlug() : '') || '';
+  const schoolApps = {
+    opoku: {
+      name: 'Opoku School Management',
+      shortName: 'Opoku Fees',
+      description: 'School fees, student records and payment management for Opoku School.',
+      manifest: '/manifest-opoku.webmanifest',
+      icon: '/icons/opoku.svg',
+      theme: '#0f766e'
+    },
+    novelty: {
+      name: 'Novelty Montessori School Management',
+      shortName: 'Novelty Fees',
+      description: 'School fees, student records and payment management for Novelty Montessori School.',
+      manifest: '/manifest-novelty.webmanifest',
+      icon: '/icons/novelty.svg',
+      theme: '#6d28d9'
+    }
+  };
+  const app = schoolApps[slug] || {
+    name: 'School Fees Management',
+    shortName: 'School Fees',
+    description: 'School fees, student records and payment management.',
+    manifest: '/manifest-opoku.webmanifest',
+    icon: '/icons/opoku.svg',
+    theme: '#0f766e'
+  };
 
-// Register service worker
-if('serviceWorker' in navigator){
- // Inline service worker as blob
- const swCode = `
-const CACHE = 'sfm-v1';
-const ASSETS = ['/SchoolFees/', '/SchoolFees/index.html'];
+  document.title = app.name;
+  const setMeta = (selector, value, createName) => {
+    let node = document.querySelector(selector);
+    if (!node) {
+      node = document.createElement('meta');
+      node.setAttribute('name', createName);
+      document.head.appendChild(node);
+    }
+    node.setAttribute('content', value);
+  };
+  setMeta('meta[name="theme-color"]', app.theme, 'theme-color');
+  setMeta('meta[name="description"]', app.description, 'description');
+  setMeta('meta[name="application-name"]', app.name, 'application-name');
+  setMeta('meta[name="apple-mobile-web-app-title"]', app.shortName, 'apple-mobile-web-app-title');
 
-self.addEventListener('install', e => {
- e.waitUntil(
- caches.open(CACHE).then(c => c.addAll(ASSETS)).catch(()=>{})
- );
- self.skipWaiting();
-});
+  let manifestLink = document.querySelector('link[rel="manifest"]');
+  if (!manifestLink) {
+    manifestLink = document.createElement('link');
+    manifestLink.rel = 'manifest';
+    document.head.appendChild(manifestLink);
+  }
+  manifestLink.href = app.manifest;
 
-self.addEventListener('activate', e => {
- e.waitUntil(
- caches.keys().then(keys => Promise.all(
- keys.filter(k => k !== CACHE).map(k => caches.delete(k))
- ))
- );
- self.clients.claim();
-});
+  let appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+  if (!appleIcon) {
+    appleIcon = document.createElement('link');
+    appleIcon.rel = 'apple-touch-icon';
+    document.head.appendChild(appleIcon);
+  }
+  appleIcon.href = app.icon;
 
-self.addEventListener('fetch', e => {
- // API calls — always go to network
- if(e.request.url.includes('railway.app')){
- e.respondWith(fetch(e.request).catch(() => new Response('{"error":"offline"}', {headers:{'Content-Type':'application/json'}})));
- return;
- }
- // App shell — network first, cache fallback
- e.respondWith(
- fetch(e.request)
- .then(res => {
- const clone = res.clone();
- caches.open(CACHE).then(c => c.put(e.request, clone));
- return res;
- })
- .catch(() => caches.match(e.request))
- );
-});
-`;
- const blob = new Blob([swCode], {type:'application/javascript'});
- const swUrl = URL.createObjectURL(blob);
- navigator.serviceWorker.register(swUrl, {scope: '/SchoolFees/'})
- .then(()=>console.log(' Service Worker registered'))
- .catch(e=>console.warn('SW registration failed:', e));
-}
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' })
+        .then(function () { console.log('School Management PWA service worker ready'); })
+        .catch(function (err) { console.warn('PWA service worker registration failed:', err); });
+    });
+  }
 
-// Inject manifest dynamically
-const manifestData = {
- name: 'School Fees Management System',
- short_name: 'SchoolFees',
- description: 'Manage school fees, students, staff and payments',
- start_url: '/SchoolFees/',
- display: 'standalone',
- background_color: '#0a0a0f',
- theme_color: '#0a0a0f',
- orientation: 'portrait',
- icons: [
- { src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='32' fill='%230a0a0f'/%3E%3Ctext y='140' x='96' text-anchor='middle' font-size='120'%3E%F0%9F%8F%AB%3C/text%3E%3C/svg%3E", sizes: '192x192', type: 'image/svg+xml' },
- { src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='80' fill='%230a0a0f'/%3E%3Ctext y='380' x='256' text-anchor='middle' font-size='320'%3E%F0%9F%8F%AB%3C/text%3E%3C/svg%3E", sizes: '512x512', type: 'image/svg+xml' }
- ]
-};
-const manifestBlob = new Blob([JSON.stringify(manifestData)], {type:'application/json'});
-const manifestUrl = URL.createObjectURL(manifestBlob);
-const manifestLink = document.createElement('link');
-manifestLink.rel = 'manifest';
-manifestLink.href = manifestUrl;
-document.head.appendChild(manifestLink);
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', function (event) {
+    event.preventDefault();
+    deferredPrompt = event;
+    showInstallBanner();
+  });
 
-// Install prompt 
-let deferredPrompt = null;
-window.addEventListener('beforeinstallprompt', e => {
- e.preventDefault();
- deferredPrompt = e;
- showInstallBanner();
-});
+  function showInstallBanner() {
+    if (document.getElementById('installBanner')) return;
+    const banner = document.createElement('div');
+    banner.id = 'installBanner';
+    banner.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#101827;border:1px solid ' + app.theme + ';border-radius:16px;padding:14px 18px;display:flex;align-items:center;gap:12px;z-index:99999;box-shadow:0 8px 32px rgba(0,0,0,.35);font-family:Inter,sans-serif;max-width:360px;width:calc(100% - 32px);color:#fff;';
+    banner.innerHTML = '<img src="' + app.icon + '" alt="" style="width:38px;height:38px;border-radius:9px"><div style="flex:1"><div style="font-weight:700;font-size:13px">Install ' + app.shortName + '</div><div style="color:#cbd5e1;font-size:11px">Add this school app to your home screen</div></div><button id="installSchoolPwa" style="background:' + app.theme + ';color:#fff;border:0;border-radius:9px;padding:9px 12px;font-weight:700;font-size:12px">Install</button><button id="dismissSchoolPwa" aria-label="Close" style="background:transparent;border:0;color:#cbd5e1;font-size:20px">×</button>';
+    document.body.appendChild(banner);
+    document.getElementById('installSchoolPwa').addEventListener('click', installPWA);
+    document.getElementById('dismissSchoolPwa').addEventListener('click', function () { banner.remove(); });
+  }
 
-function showInstallBanner(){
- if(document.getElementById('installBanner')) return;
- const banner = document.createElement('div');
- banner.id = 'installBanner';
- banner.style.cssText = `
- position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
- background:linear-gradient(135deg,#1a1a2e,#16213e);
- border:1px solid rgba(0,212,255,0.3); border-radius:16px;
- padding:14px 20px; display:flex; align-items:center; gap:12px;
- z-index:99999; box-shadow:0 8px 32px rgba(0,0,0,0.4);
- font-family:'Sora',sans-serif; max-width:340px; width:90%;
- `;
- banner.innerHTML = `
- <span style="font-size:28px"></span>
- <div style="flex:1">
- <div style="color:#fff;font-weight:700;font-size:13px">Install SchoolFees App</div>
- <div style="color:rgba(255,255,255,0.6);font-size:11px">Add to home screen for quick access</div>
- </div>
- <button onclick="installPWA()" style="background:linear-gradient(135deg,#00d4ff,#0099cc);color:#000;border:none;border-radius:10px;padding:8px 14px;font-weight:700;font-size:12px;cursor:pointer;">Install</button>
- <button onclick="document.getElementById('installBanner').remove()" style="background:transparent;border:none;color:rgba(255,255,255,0.4);cursor:pointer;font-size:18px;padding:0 4px;"></button>
- `;
- document.body.appendChild(banner);
-}
+  async function installPWA() {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const choice = await deferredPrompt.userChoice;
+    if (choice && choice.outcome === 'accepted' && typeof toast === 'function') {
+      toast(app.shortName + ' installed successfully!', 'success');
+    }
+    deferredPrompt = null;
+    const banner = document.getElementById('installBanner');
+    if (banner) banner.remove();
+  }
 
-function installPWA(){
- if(!deferredPrompt) return;
- deferredPrompt.prompt();
- deferredPrompt.userChoice.then(result => {
- if(result.outcome === 'accepted') toast('App installed! Find it on your home screen ', 'success');
- deferredPrompt = null;
- const b = document.getElementById('installBanner');
- if(b) b.remove();
- });
-}
-
-// iOS install instructions (Safari doesn't support beforeinstallprompt)
-const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
-if(isIOS && !isStandalone){
- setTimeout(()=>{
- if(document.getElementById('installBanner')) return;
- const banner = document.createElement('div');
- banner.id = 'installBanner';
- banner.style.cssText = `
- position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
- background:linear-gradient(135deg,#1a1a2e,#16213e);
- border:1px solid rgba(0,212,255,0.3); border-radius:16px;
- padding:14px 20px; display:flex; align-items:center; gap:12px;
- z-index:99999; box-shadow:0 8px 32px rgba(0,0,0,0.4);
- font-family:'Sora',sans-serif; max-width:340px; width:90%;
- `;
- banner.innerHTML = `
- <span style="font-size:28px"></span>
- <div style="flex:1">
- <div style="color:#fff;font-weight:700;font-size:13px">Install on iPhone</div>
- <div style="color:rgba(255,255,255,0.6);font-size:11px">Tap <strong style="color:#00d4ff">Share ↑</strong> then <strong style="color:#00d4ff">Add to Home Screen</strong></div>
- </div>
- <button onclick="document.getElementById('installBanner').remove()" style="background:transparent;border:none;color:rgba(255,255,255,0.4);cursor:pointer;font-size:18px;padding:0 4px;"></button>
- `;
- document.body.appendChild(banner);
- }, 3000);
-}
-
-
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (isIOS && !isStandalone) {
+    setTimeout(function () {
+      if (document.getElementById('installBanner')) return;
+      const banner = document.createElement('div');
+      banner.id = 'installBanner';
+      banner.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#101827;border:1px solid ' + app.theme + ';border-radius:16px;padding:14px 18px;z-index:99999;box-shadow:0 8px 32px rgba(0,0,0,.35);font-family:Inter,sans-serif;max-width:360px;width:calc(100% - 32px);color:#fff;font-size:12px';
+      banner.innerHTML = '<strong>Install ' + app.shortName + '</strong><div style="color:#cbd5e1;margin-top:5px">Tap Share, then choose “Add to Home Screen”.</div><button id="dismissSchoolPwa" aria-label="Close" style="float:right;background:transparent;border:0;color:#cbd5e1;font-size:20px">×</button>';
+      document.body.appendChild(banner);
+      document.getElementById('dismissSchoolPwa').addEventListener('click', function () { banner.remove(); });
+    }, 2500);
+  }
+})();
 
 // ══════════════════════════════════════════════════════════════
 // ALL MISSING FUNCTIONS — complete implementations
