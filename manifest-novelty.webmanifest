@@ -1,0 +1,24 @@
+{
+  "id": "/?school=novelty",
+  "name": "Novelty Montessori School Management",
+  "short_name": "Novelty Fees",
+  "description": "School fees, student records and payment management for Novelty Montessori School.",
+  "start_url": "/?school=novelty",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "background_color": "#0f172a",
+  "theme_color": "#6d28d9",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icons/novelty.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
