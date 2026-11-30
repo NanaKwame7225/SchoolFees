@@ -1,0 +1,24 @@
+{
+  "id": "/?school=opoku",
+  "name": "Opoku School Management",
+  "short_name": "Opoku Fees",
+  "description": "School fees, student records and payment management for Opoku School.",
+  "start_url": "/?school=opoku",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "background_color": "#0f172a",
+  "theme_color": "#0f766e",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icons/opoku.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
